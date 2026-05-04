@@ -68,3 +68,67 @@ T.OKADAのポートフォリオサイトです。ITエンジニアとしての**
 | Features | 機能一覧 |
 | Technical Challenges | 技術的な挑戦・解決した問題 |
 | Directory Structure | ディレクトリ構成 |
+
+# Architecture
+ 
+## 構成図
+ 
+```
+ブラウザ
+  ↓
+Vercel（ホスティング・自動デプロイ）
+  ↓
+Next.js App Router
+  ├─ middleware.ts（認証ガード）
+  ├─ フロントエンド（Sass / Tailwind CSS）
+  └─ API Routes
+        ├─ Supabase Auth（Magic Link認証）
+        └─ MicroCMS（コンテンツ取得）
+```
+ 
+---
+ 
+## 技術スタック
+ 
+### フロントエンド
+| 技術 | バージョン | 選定理由 |
+|------|-----------|---------|
+| Next.js (App Router) | 15.x | App RouterによるServer / Client Componentsの分離を実務レベルで習得するために採用。SSR・SSGの使い分けも経験できる構成にした |
+| TypeScript | 5.x | 型安全な開発経験の習得と、コンポーネントのprops管理・APIレスポンスの型定義など保守性向上のために採用 |
+| Sass | - | コンポーネント単位のスタイリングに採用。CSS Modulesと組み合わせてスコープを管理している |
+| Tailwind CSS | 3.x | 共通レイアウト・ユーティリティクラスに採用。SassとTailwindの使い分けを設計する経験を積むために併用している |
+ 
+### バックエンド・インフラ
+| 技術 | 選定理由 |
+|------|---------|
+| Supabase Auth | パスワードレス認証（Magic Link OTP）の実装経験を積むために採用。middlewareによるサーバーサイドでのセッション管理まで含めて実装した |
+| MicroCMS | 日本製ヘッドレスCMSの実務経験を積むために採用。コンテンツをAPIで取得する構成にすることで、CMSとフロントエンドを疎結合に保っている |
+| Vercel | Next.jsとの親和性が高く、GitHubへのプッシュで自動デプロイが完結するCI/CDパイプラインを経験するために採用 |
+ 
+---
+ 
+## 技術選定の全体方針
+ 
+本サイトは**モダンなフロントエンド技術の習得と本番環境での運用経験を積むこと**を主目的として技術スタックを選定しています。
+ 
+単にサイトを公開するだけでなく、以下の経験を得ることを意識しました。
+ 
+- **認証・インフラまで自分で構築する**フルスタックの経験
+- **本番環境特有の問題**（Edge Runtime・デプロイ・環境変数管理）への対応経験
+- **モダンなツールチェーン**（App Router・TypeScript・Supabase）の実践的な習得
+---
+ 
+## 各技術の関係図
+ 
+```
+MicroCMS
+（コンテンツ管理）
+    ↓ API取得
+Next.js
+（App Router）  ←→  Supabase Auth
+    ↓                （セッション管理）
+Vercel
+（ホスティング）
+```
+ 
+認証フローの詳細は Technical Challenges を参照してください。
