@@ -236,4 +236,229 @@ MicroCMSで管理したブログ記事を一覧・詳細で表示。
  
 - `sitemap.ts` により全ページのサイトマップを自動生成
 - `robots.txt` で検索エンジンのクローリングをブロック（プライベートサイトのため）
+
+# Technical Challenges
+ 
+Supabase Magic Link認証の実装において直面した技術的な問題と、その調査・解決のプロセスをまとめています。
+ 
+---
+ 
+## 1. @supabase/auth-helpers-nextjs が本番環境で動作しない
+ 
+### 問題
+ 
+Vercelにデプロイ後、以下のエラーが発生しサイトが全く表示されなくなった。
+ 
+```
+500: INTERNAL_SERVER_ERROR
+Code: MIDDLEWARE_INVOCATION_FAILED
+```
+ 
+ローカル環境では正常に動作していたため、原因の特定に時間がかかった。
+ 
+### 原因
+ 
+当初使用していた `@supabase/auth-helpers-nextjs` が非推奨となっており、VercelのEdge Runtime（middleware.tsの実行環境）で動作しなくなっていた。
+ 
+```
+// ❌ 非推奨・Edge Runtimeで動作しない
+import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs'
+```
+ 
+### 解決策
+ 
+現在の推奨パッケージである `@supabase/ssr` に移行した。
+ 
+```typescript
+// ✅ 現在の推奨パッケージ
+import { createServerClient } from '@supabase/ssr'
+```
+ 
+合わせて以下のクライアント生成関数も全て移行した。
+ 
+| 移行前 | 移行後 | 使用箇所 |
+|--------|--------|---------|
+| `createMiddlewareClient` | `createServerClient` | middleware.ts |
+| `createClientComponentClient` | `createBrowserClient` | login/page.tsx・LogoutButton.tsx |
+| `createRouteHandlerClient` | `createServerClient` | auth/callback/route.ts |
+ 
+### 教訓
+ 
+パッケージのdeprecation警告はビルドログに出ていたが、ローカルで動いていたため見落としていた。**ビルドログの警告は動作していても必ず確認する。**
+ 
+---
+ 
+## 2. Next.js 15での cookies() の非同期対応
+ 
+### 問題
+ 
+`app/auth/callback/route.ts` でセッションの確立に失敗し、Magic Linkをクリックしてもログインが完了しなかった。
+ 
+### 原因
+ 
+Next.js 15から `cookies()` が非同期関数に変更された。`await` をつけずに呼び出していたため、Cookieの読み書きが正常に動作せずセッションが確立されなかった。
+ 
+```typescript
+// ❌ Next.js 15では動作しない
+const cookieStore = cookies()
+ 
+// ✅ awaitが必須
+const cookieStore = await cookies()
+```
+ 
+### 解決策
+ 
+`cookies()` に `await` を追加した。
+ 
+### 教訓
+ 
+Next.jsのメジャーバージョンアップで破壊的変更が入ることがある。**公式のマイグレーションガイドを確認する習慣をつける。**
+ 
+---
+ 
+## 3. middleware.ts のmatcherから /auth/callback が除外されずログインループが発生
+ 
+### 問題
+ 
+Magic Linkをクリックしてコールバック処理が実行されるはずが、ログインページに戻るループが発生し続けた。Vercelのログを確認すると `/auth/callback` が常に `307` リダイレクトになっていた。
+ 
+```
+GET /auth/callback → 307
+GET /             → 307
+GET /login        → 200  ← ループ
+```
+ 
+### 原因
+ 
+`middleware.ts` のmatcherパターンで `/auth/callback` を除外する記述に、先頭のスラッシュが抜けていた。
+ 
+```typescript
+// ❌ auth/callback（スラッシュなし）では除外されない
+matcher: ["/((?!_next/static|_next/image|favicon.ico|auth/callback).*)"]
+ 
+// ✅ /auth/callback（スラッシュあり）が正しい
+matcher: ["/((?!_next/static|_next/image|favicon.ico|/auth/callback).*)"]
+```
+ 
+### 解決策
+ 
+matcherのパターンに先頭スラッシュを追加した。
+ 
+### 教訓
+ 
+matcherの正規表現は細かい記述ミスが大きな影響を与える。**Vercelのログでmiddlewareのステータスコードを確認することで、問題の切り分けができる。**
+ 
+---
+ 
+## 4. public/ 以下の画像がmiddlewareにブロックされて表示されない
+ 
+### 問題
+ 
+ログインページのロゴ画像（`/logo.png`）が表示されなかった。Vercelのログを確認すると `/logo.png` が `307` リダイレクトになっていた。
+ 
+```
+GET /logo.png → 307（/loginにリダイレクト）
+```
+ 
+### 原因
+ 
+`public/` 以下の画像ファイルもmiddlewareの対象になっており、未認証状態では `/login` にリダイレクトされていた。
+ 
+### 解決策
+ 
+matcherに画像ファイルの拡張子を除外するパターンを追加した。
+ 
+```typescript
+matcher: [
+  "/((?!_next/static|_next/image|favicon.ico|_next/|/auth/callback|\\.png$|\\.jpg$|\\.svg$|\\.ico$|\\.webp$).*)"
+]
+```
+ 
+### 教訓
+ 
+middlewareのmatcherは静的ファイルだけでなく、**`public/` 以下の画像ファイルも明示的に除外する必要がある。**
+ 
+---
+ 
+## 5. Supabase Redirect URLsの設定ミスによるログインループ
+ 
+### 問題
+ 
+Magic Linkをクリックすると正しいドメインではなく、Vercelのプレビュードメインにリダイレクトされ続けた。
+ 
+```
+本来: https://本番ドメイン.vercel.app/auth/callback
+実際: https://プレビュードメイン.vercel.app/login
+```
+ 
+### 原因
+ 
+トラブル対応中にデバッグ目的でSupabaseの `Redirect URLs` に複数のURLを追加していたため、意図しないドメインへのリダイレクトが発生していた。
+ 
+```
+❌ 問題のある状態（不要なURLが混在）
+https://本番ドメイン.vercel.app/auth/callback
+https://プレビュードメイン.vercel.app/
+https://プレビュードメイン.vercel.app/**
+https://t-*-プロジェクト名.vercel.app
+https://*-プロジェクト名.vercel.app/auth/callback
+```
+ 
+### 解決策
+ 
+Redirect URLsを必要最小限の2つだけに整理した。
+ 
+```
+✅ 正しい設定
+http://localhost:3000/auth/callback
+https://本番ドメイン.vercel.app/auth/callback
+```
+ 
+### 教訓
+ 
+Redirect URLsはホワイトリスト形式なので、**デバッグ中に追加したURLは解決後に必ず整理する。** 不要なURLが残っていると予期しないリダイレクトの原因になる。
+ 
+---
+ 
+## 6. ローカル環境でMagic Linkが本番URLになる
+ 
+### 問題
+ 
+ローカル環境（localhost）でMagic Linkを送信したのに、届いたメールのリンクが本番URLになっていた。
+ 
+### 原因
+ 
+SupabaseのRedirect URLsにローカル用のURLが登録されていなかった。
+ 
+### 解決策
+ 
+以下をRedirect URLsに追加した。
+ 
+```
+http://localhost:3000/auth/callback
+```
+ 
+### 教訓
+ 
+**ローカル用と本番用のURLを両方登録しておく。** Site URLは本番URLに設定し、Redirect URLsでローカルを追加するのが正しい運用。
+ 
+---
+ 
+## まとめ：調査・デバッグの進め方
+ 
+今回の実装を通じて、本番環境特有の問題を調査する際の有効な手順を習得した。
+ 
+```
+① Vercel Logs → Functionsフィルターで詳細ログを確認
+        ↓
+② Middlewareのステータスコードを確認（200なら正常通過）
+        ↓
+③ FunctionのステータスコードでRoute Handlerの動作を確認
+        ↓
+④ Supabase Authentication → Logsで認証イベントを確認
+        ↓
+⑤ Magic Linkのメール内URLを直接確認してリダイレクト先を特定
+```
+ 
+**ローカルで動いて本番のみ失敗する場合は、環境変数・Edge Runtime対応・デプロイ後の再読み込みを最初に疑う。**
  
