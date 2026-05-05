@@ -80,12 +80,61 @@ T.OKADAのポートフォリオサイトです。ITエンジニアとしての**
   ↓
 Vercel（ホスティング・自動デプロイ）
   ↓
+middleware.ts（全ページ認証ガード）
+  ↓
 Next.js App Router
-  ├─ middleware.ts（認証ガード）
   ├─ フロントエンド（Sass / Tailwind CSS）
-  └─ API Routes
-        ├─ Supabase Auth（Magic Link認証）
-        └─ MicroCMS（コンテンツ取得）
+  ├─ Supabase Auth（Magic Link認証・セッション管理）
+  └─ MicroCMS（コンテンツ取得）
+```
+ 
+---
+ 
+## ディレクトリ構成
+ 
+```
+t-okada-portfolio/
+├── app/                          # Next.js App Router ルートディレクトリ
+│   ├── _components/              # 全ページ共通コンポーネント群
+│   │   ├── AuthHeader/           # 認証ページ専用ヘッダー
+│   │   ├── ConditionalHeader/    # 認証状態に応じてヘッダーを出し分け
+│   │   ├── Header/               # サイト共通ヘッダー
+│   │   ├── Footer/               # サイト共通フッター
+│   │   ├── Hero/                 # トップページヒーローセクション
+│   │   ├── PortfolioList/        # 制作実績一覧
+│   │   ├── BlogList/             # ブログ記事一覧
+│   │   ├── Article/              # 記事本文
+│   │   ├── ArticleBlog/          # ブログ記事カード
+│   │   ├── Breadcrumbs/          # パンくずナビゲーション
+│   │   ├── Category/             # カテゴリーラベル
+│   │   ├── Date/                 # 日付フォーマット
+│   │   ├── Pagination/           # ページネーション
+│   │   └── LogoutButton.tsx      # ログアウトボタン
+│   ├── _constants/               # サイト全体の定数定義
+│   ├── _libs/
+│   │   ├── microcms.ts           # MicroCMS APIクライアント
+│   │   └── utils.ts              # 汎用ユーティリティ関数
+│   ├── auth/callback/
+│   │   └── route.ts              # Magic Linkコールバック処理
+│   ├── login/
+│   │   └── page.tsx              # ログインページ
+│   ├── portfolio/                # 制作実績ページ群
+│   │   ├── [slug]/               # 実績詳細（動的ルート）
+│   │   └── p/[current]/          # ページネーション
+│   ├── blog/                     # ブログページ群
+│   │   └── [slug]/               # 記事詳細（動的ルート）
+│   ├── profile/                  # プロフィールページ
+│   ├── layout.tsx                # ルートレイアウト
+│   ├── page.tsx                  # トップページ
+│   ├── template.tsx              # ページ遷移テンプレート
+│   ├── robots.txt                # クローラー制御（App Router版）
+│   └── sitemap.ts                # サイトマップ自動生成
+├── public/                       # 静的ファイル（画像・SVGなど）
+├── middleware.ts                 # 認証チェックミドルウェア
+├── next.config.mjs               # Next.js設定
+├── tailwind.config.js            # Tailwind CSS設定
+├── tsconfig.json                 # TypeScript設定
+└── .env.local                    # 環境変数（Git管理外）
 ```
  
 ---
@@ -118,19 +167,4 @@ Next.js App Router
 - **認証・インフラまで自分で構築する**フルスタックの経験
 - **本番環境特有の問題**（Edge Runtime・デプロイ・環境変数管理）への対応経験
 - **モダンなツールチェーン**（App Router・TypeScript・Supabase）の実践的な習得
----
- 
-## 各技術の関係図
- 
-```
-MicroCMS
-（コンテンツ管理）
-    ↓ API取得
-Next.js
-（App Router）  ←→  Supabase Auth
-    ↓                （セッション管理）
-Vercel
-（ホスティング）
-```
- 
 認証フローの詳細は Technical Challenges を参照してください。
