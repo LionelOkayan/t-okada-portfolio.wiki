@@ -69,7 +69,6 @@ T.OKADAのポートフォリオサイトです。ITエンジニアとしての**
 | Architecture | 技術構成・選定理由 |
 | Features | 機能一覧 |
 | Technical Challenges | 技術的な挑戦・解決した問題 |
-| Directory Structure | ディレクトリ構成 |
 
 # Architecture
  
