@@ -8,7 +8,7 @@ T.OKADAのポートフォリオサイトです。ITエンジニアとしての**
  
 > 🔗 **Demo URL:** https://t-okada-portfolio.vercel.app
 
-※アクセスにはログインが必要です。
+※アクセスにはMagic Link認証によるログインが必要です。
 
 <!-- スクリーンショットをここに追加してください -->
 <!-- 例: ![トップページ](images/screenshot-top.png) -->
